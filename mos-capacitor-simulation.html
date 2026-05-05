@@ -1,0 +1,225 @@
+from IPython.display import HTML
+
+HTML('''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MOS Capacitor C-V Simulation</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        text-align: center;
+        background: #f4f6f8;
+        margin: 0;
+        padding: 0;
+    }
+    h1 {
+        background: #2c3e50;
+        color: white;
+        padding: 15px;
+        margin: 0;
+    }
+    .container {
+        padding: 20px;
+    }
+    canvas {
+        background: white;
+        border: 1px solid #ccc;
+        margin-top: 10px;
+    }
+    .controls {
+        margin-top: 15px;
+    }
+    .controls input {
+        width: 300px;
+    }
+    button {
+        padding: 8px 15px;
+        margin: 5px;
+        cursor: pointer;
+    }
+    .info {
+        margin-top: 10px;
+        font-weight: bold;
+    }
+    .explanation {
+        margin: 20px;
+        padding: 15px;
+        background: #ffffff;
+        border-left: 5px solid #2c3e50;
+        text-align: left;
+    }
+</style>
+</head>
+<body>
+
+<h1>MOS Capacitor C-V Characteristics Simulation</h1>
+
+<div class="container">
+    <p><b>Objective:</b> Simulate capacitance variation with applied bias voltage.</p>
+
+    <canvas id="graphCanvas" width="500" height="300"></canvas>
+
+    <div class="controls">
+        <label>Voltage (V): </label>
+        <input type="range" id="voltageSlider" min="-5" max="5" step="0.1" value="0">
+        <span id="voltageValue">0</span> V
+        <br>
+
+        <button onclick="startSim()">Start</button>
+        <button onclick="pauseSim()">Pause</button>
+        <button onclick="resetSim()">Reset</button>
+    </div>
+
+    <div class="info">
+        Capacitance: <span id="capValue">0</span> (normalized)
+    </div>
+</div>
+
+<div class="explanation">
+    <h3>Concept Explanation</h3>
+    <p>
+        A MOS capacitor consists of a metal, oxide, and semiconductor. Its capacitance depends on the applied voltage.
+    </p>
+    <ul>
+        <li><b>Accumulation:</b> Negative voltage → high capacitance (≈ Cox)</li>
+        <li><b>Depletion:</b> Small positive voltage → capacitance decreases</li>
+        <li><b>Inversion:</b> Large positive voltage → capacitance stabilizes at minimum</li>
+    </ul>
+
+    <h3>Key Observations</h3>
+    <ul>
+        <li>Capacitance is highest in accumulation.</li>
+        <li>Capacitance decreases in depletion region.</li>
+        <li>Capacitance saturates in inversion.</li>
+    </ul>
+</div>
+
+<script>
+/*
+Physics Model (Simplified MOS C-V):
+----------------------------------
+Capacitance C depends on voltage V.
+
+1. Accumulation (V < 0):
+   C ≈ Cox (maximum capacitance)
+
+2. Depletion (0 < V < Vt):
+   C = Cox / sqrt(1 + V)
+
+3. Inversion (V > Vt):
+   C ≈ minimum constant
+
+This is a simplified educational model.
+*/
+
+const canvas = document.getElementById("graphCanvas");
+const ctx = canvas.getContext("2d");
+
+let voltage = 0;
+let running = false;
+let data = [];
+
+const Cox = 1;      // Oxide capacitance (normalized)
+const Vt = 2;       // Threshold voltage
+
+function calculateCapacitance(V) {
+    if (V < 0) {
+        return Cox; // Accumulation
+    } else if (V >= 0 && V <= Vt) {
+        return Cox / Math.sqrt(1 + V); // Depletion
+    } else {
+        return 0.3; // Inversion (minimum capacitance)
+    }
+}
+
+function drawGraph() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Axes
+    ctx.beginPath();
+    ctx.moveTo(40, 10);
+    ctx.lineTo(40, 280);
+    ctx.lineTo(480, 280);
+    ctx.stroke();
+
+    // Labels
+    ctx.fillText("Capacitance", 5, 20);
+    ctx.fillText("Voltage", 420, 295);
+
+    // Plot curve
+    ctx.beginPath();
+    for (let i = -50; i <= 50; i++) {
+        let V = i / 10;
+        let C = calculateCapacitance(V);
+
+        let x = 40 + (i + 50) * 4;
+        let y = 280 - C * 200;
+
+        if (i === -50) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "blue";
+    ctx.stroke();
+
+    // Current point
+    let x = 40 + (voltage * 10 + 50) * 4;
+    let C = calculateCapacitance(voltage);
+    let y = 280 - C * 200;
+
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, 2 * Math.PI);
+    ctx.fillStyle = "red";
+    ctx.fill();
+}
+
+function update() {
+    if (running) {
+        voltage += 0.05;
+        if (voltage > 5) voltage = -5;
+
+        document.getElementById("voltageSlider").value = voltage;
+        document.getElementById("voltageValue").innerText = voltage.toFixed(2);
+
+        let cap = calculateCapacitance(voltage);
+        document.getElementById("capValue").innerText = cap.toFixed(3);
+
+        drawGraph();
+    }
+    requestAnimationFrame(update);
+}
+
+document.getElementById("voltageSlider").addEventListener("input", function () {
+    voltage = parseFloat(this.value);
+    document.getElementById("voltageValue").innerText = voltage;
+
+    let cap = calculateCapacitance(voltage);
+    document.getElementById("capValue").innerText = cap.toFixed(3);
+
+    drawGraph();
+});
+
+function startSim() {
+    running = true;
+}
+
+function pauseSim() {
+    running = false;
+}
+
+function resetSim() {
+    running = false;
+    voltage = 0;
+    document.getElementById("voltageSlider").value = 0;
+    document.getElementById("voltageValue").innerText = "0";
+    document.getElementById("capValue").innerText = "0";
+    drawGraph();
+}
+
+// Initial draw
+drawGraph();
+update();
+</script>
+
+</body>
+</html>''')
